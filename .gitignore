@@ -1,0 +1,10 @@
+target/
+.env
+*.war
+*.log
+.DS_Store
+.scannerwork/
+.idea/
+*.iml
+
+
