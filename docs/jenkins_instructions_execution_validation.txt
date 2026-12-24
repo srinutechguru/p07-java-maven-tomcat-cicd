@@ -1,0 +1,35 @@
+================================================================================
+p07-java-maven-tomcat-cicd — JENKINS DIRECT CI/CD RUNBOOK (Jenkinsfile)
+================================================================================
+
+1. Required Jenkins Tools & Credentials (Manage Jenkins)
+   - Tools:
+       * JDK named "jdk17"
+       * Maven named "maven3"
+   - Credentials:
+       * sonarqube-token      (Secret text)       -> http://localhost:9000
+       * nexus-creds          (Username/Password) -> http://localhost:808
+       * dockerhub-creds      (Username/Password) -> srinutechguru
+       * kind-cka-kubeconfig  (Secret file)       -> ~/.kube/config (kind-cka)
+       * slack-webhook-url    (Secret text)       -> #srinutechguru-cicd
+
+2. Create Pipeline Job
+   - Name: p07-java-webapp-direct
+   - Type: Pipeline
+   - Definition: Pipeline script from SCM (Git)
+   - Repo: https://github.com/srinutechguru/p07-java-maven-tomcat-cicd.git
+   - Branch: */main
+   - Script Path: Jenkinsfile
+
+3. Pipeline Flow (14 Stages)
+   Checkout -> mvn clean package (WAR) -> SonarQube SAST ->
+   Nexus WAR Upload -> Path A: Homebrew Tomcat (:8088) ->
+   Path B: Docker Build (Tomcat 10.1) -> Trivy CVE Scan ->
+   Docker Hub Push -> Deploy dev ->
+   [Manual Approval] qa -> perf -> uat -> pre-prod -> prod
+
+4. Validation
+   - Verify Path A: curl -sf http://localhost:8088/p07-java-webapp/health
+   - Verify Path B image tag:
+       kubectl get deploy java-webapp -n p07-dev -o jsonpath='{.spec.template.spec.containers[0].image}'
+   - Verify Slack notification appears in #srinutechguru-cicd.

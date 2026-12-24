@@ -1,0 +1,44 @@
+================================================================================
+p07-java-maven-tomcat-cicd — LOCAL, TOMCAT (:8088) & KIND (cka) RUNBOOK
+================================================================================
+
+1. Bootstrap & Validation
+   cp .env.example .env
+   chmod +x scripts/*.sh
+   ./scripts/autofix.sh
+   ./scripts/validate.sh
+
+   Expected Output (with Maven installed):
+   [1/4] Checking shell script syntax...
+     [OK] Shell syntax valid.
+   [2/4] Checking Maven WAR build...
+     [OK] WAR built: target/p07-java-webapp.war
+
+2. Path A: Deploy WAR to Local Homebrew Tomcat (:8088)
+   mvn -B clean package -DskipTests
+   cp target/p07-java-webapp.war /opt/homebrew/opt/tomcat/libexec/webapps/p07-java-webapp.war
+   brew services restart tomcat
+
+   # Verify Path A (Tomcat 10.1 / 11)
+   curl -sf http://localhost:8088/p07-java-webapp/health && echo ""
+   # Sample Output:
+   {"status":"UP","service":"srinutechguru-p07-java-webapp","environment":"dev"}
+
+3. Path B: Build & Load Tomcat 10.1 Docker Image into KinD (cka)
+   ./scripts/build-and-load.sh v1.0.0
+
+4. Deploy to p07-dev via Kustomize
+   kubectl create namespace p07-dev --dry-run=client -o yaml | kubectl apply -f -
+   kubectl apply -k k8s/overlays/dev
+   kubectl rollout status deployment/java-webapp -n p07-dev --timeout=120s
+
+5. Verify Live Pod via Port-Forward
+   kubectl port-forward -n p07-dev svc/java-webapp 8080:8080
+   # Open http://localhost:8080/ and http://localhost:8080/health
+
+   Sample Output:
+   {"status":"UP","service":"srinutechguru-p07-java-webapp","environment":"dev"}
+
+6. Cleanup
+   kubectl delete -k k8s/overlays/dev
+   rm -f /opt/homebrew/opt/tomcat/libexec/webapps/p07-java-webapp.war
